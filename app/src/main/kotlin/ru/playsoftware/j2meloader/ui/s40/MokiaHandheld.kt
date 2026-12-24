@@ -45,7 +45,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,9 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import ru.playsoftware.j2meloader.data.storage.CrtMode
 import ru.playsoftware.j2meloader.data.storage.ShellColor
 import ru.playsoftware.j2meloader.ui.theme.BodyFont
@@ -725,7 +722,6 @@ private fun MokiaDPadCluster(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     val currentHaptic by rememberUpdatedState(hapticEnabled)
     val currentOnKey by rememberUpdatedState(onKey)
 
@@ -750,12 +746,18 @@ private fun MokiaDPadCluster(
                     val h = size.height.toFloat()
                     val cx = w / 2f
                     val cy = h / 2f
-                    val okHalfW = 21.dp.toPx()
-                    val okHalfH = 17.dp.toPx()
-                    val dragSlop = viewConfiguration.touchSlop
+                    // The OK zone is a little larger than the visible cap (48 x 40 dp): a tap on the
+                    // edge of the cap must still be OK, not a direction
+                    val okHalfW = 28.dp.toPx()
+                    val okHalfH = 24.dp.toPx()
+                    // A held OK only turns into a direction when the finger clearly slides off the cap
+                    val okLeaveSlop = 10.dp.toPx()
 
                     fun inCenterCore(p: Offset): Boolean =
                         abs(p.x - cx) <= okHalfW && abs(p.y - cy) <= okHalfH
+
+                    fun leftCenter(p: Offset): Boolean =
+                        abs(p.x - cx) > okHalfW + okLeaveSlop || abs(p.y - cy) > okHalfH + okLeaveSlop
 
                     fun syncDirections(nextDirs: Set<HardwareKey>) {
                         val prev = activeDirs
@@ -781,24 +783,19 @@ private fun MokiaDPadCluster(
                     val downPos = down.position
                     var directionalLocked = !inCenterCore(downPos)
                     var okCommitted = false
-                    var finished = false
-                    var okTimerJob: Job? = null
 
                     if (directionalLocked) {
                         centerPressed = false
                         computeDPadDirections(downPos, w, h)?.let { syncDirections(it) }
                     } else {
+                        // OK goes down with the finger and up with it, like the other keys:
+                        // no delay, and the game sees a real hold instead of a zero-length tap
                         centerPressed = true
-                        okTimerJob = scope.launch {
-                            delay(110L)
-                            if (!finished && !directionalLocked && !okCommitted) {
-                                okCommitted = true
-                                if (currentHaptic) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                }
-                                currentOnKey(HardwareKey.OK, true)
-                            }
+                        okCommitted = true
+                        if (currentHaptic) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         }
+                        currentOnKey(HardwareKey.OK, true)
                     }
 
                     try {
@@ -811,18 +808,15 @@ private fun MokiaDPadCluster(
                             }
                             change.consume()
                             val pos = change.position
-                            val moveDist = hypot(pos.x - downPos.x, pos.y - downPos.y)
 
                             if (!directionalLocked) {
-                                // If finger leaves Center OK cap or slides noticeably toward an edge before OK commits,
-                                // cancel Center OK cleanly and enter continuous directional D-Pad sliding mode.
-                                if (!inCenterCore(pos) || (!okCommitted && moveDist > maxOf(dragSlop * 2f, 18.dp.toPx()))) {
-                                    if (!okCommitted) {
-                                        okTimerJob?.cancel()
-                                        centerPressed = false
-                                        directionalLocked = true
-                                        computeDPadDirections(pos, w, h)?.let { syncDirections(it) }
-                                    }
+                                // Finger slid off the OK cap: release OK and continue as a directional slide
+                                if (leftCenter(pos)) {
+                                    okCommitted = false
+                                    currentOnKey(HardwareKey.OK, false)
+                                    centerPressed = false
+                                    directionalLocked = true
+                                    computeDPadDirections(pos, w, h)?.let { syncDirections(it) }
                                 }
                             } else {
                                 // Already in directional intent: gliding over Center OK ignores OK completely
@@ -831,23 +825,7 @@ private fun MokiaDPadCluster(
                             }
                         }
 
-                        finished = true
-                        okTimerJob?.cancel()
-                        if (!directionalLocked) {
-                            if (okCommitted) {
-                                currentOnKey(HardwareKey.OK, false)
-                                okCommitted = false
-                            } else {
-                                if (currentHaptic) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                }
-                                currentOnKey(HardwareKey.OK, true)
-                                currentOnKey(HardwareKey.OK, false)
-                            }
-                        }
                     } finally {
-                        finished = true
-                        okTimerJob?.cancel()
                         if (okCommitted) {
                             currentOnKey(HardwareKey.OK, false)
                         }
