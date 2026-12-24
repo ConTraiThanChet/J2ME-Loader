@@ -41,6 +41,10 @@ public class Constants {
 	public static final String PREF_VIBRATION = "pref_vibration_switch";
 	public static final String PREF_SCREENSHOT_SWITCH = "pref_screenshot_switch";
 	public static final String PREF_STORAGE_WARNING_SHOWN = "pref_storage_warning_shown";
+	/** Show the Mokia handheld (shell + keypad) around the running MIDlet */
+	public static final String PREF_MOKIA_SHELL = "pref_mokia_shell";
+	public static final String PREF_SHELL_COLOR = "pref_shell_color";
+	public static final String PREF_CRT_MODE = "pref_crt_mode";
 
 	public static final int RESULT_NEED_RECREATE = 1;
 

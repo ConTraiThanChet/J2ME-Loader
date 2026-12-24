@@ -302,6 +302,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean(Constants.PREF_TOOLBAR, prefs.showToolbarInRunner)
             .putBoolean(Constants.PREF_SCREENSHOT_SWITCH, prefs.screenshotShortcut)
             .putBoolean(Constants.PREF_BLACK_BACKGROUND, prefs.blackBackground)
+            .putBoolean(Constants.PREF_MOKIA_SHELL, prefs.mokiaShellInGame)
+            .putString(Constants.PREF_SHELL_COLOR, prefs.shellColor.id)
+            .putString(Constants.PREF_CRT_MODE, prefs.crtMode.id)
             .commit()
     }
 
