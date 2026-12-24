@@ -143,6 +143,14 @@ fun SettingsScreen(
                 onActivate = { viewModel.setBooleanPref("status_bar", !prefs.showStatusBar) }
             ),
             SettingActionRow(
+                id = "mokia_shell",
+                label = copy.mokiaShellLabel,
+                value = if (prefs.mokiaShellInGame) copy.onLabel else copy.offLabel,
+                hint = copy.softToggle,
+                onCycle = { viewModel.setBooleanPref("mokia_shell", !prefs.mokiaShellInGame) },
+                onActivate = { viewModel.setBooleanPref("mokia_shell", !prefs.mokiaShellInGame) }
+            ),
+            SettingActionRow(
                 id = "runner_toolbar",
                 label = copy.runnerToolbarLabel,
                 value = if (prefs.showToolbarInRunner) copy.onLabel else copy.offLabel,

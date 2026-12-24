@@ -94,6 +94,7 @@ import ru.playsoftware.j2meloader.BuildConfig;
 import ru.playsoftware.j2meloader.R;
 import ru.playsoftware.j2meloader.config.Config;
 import ru.playsoftware.j2meloader.databinding.ActivityMicroBinding;
+import ru.playsoftware.j2meloader.ui.s40.MokiaGameShell;
 import ru.playsoftware.j2meloader.util.Constants;
 import ru.playsoftware.j2meloader.util.LogUtils;
 
@@ -118,6 +119,7 @@ public class MicroActivity extends AppCompatActivity {
 	private int menuKey;
 	private boolean keyphone;
 	private String appPath;
+	private boolean mokiaShell;
 
 	public ActivityMicroBinding binding;
 
@@ -135,10 +137,16 @@ public class MicroActivity extends AppCompatActivity {
 
 		binding = ActivityMicroBinding.inflate(getLayoutInflater());
 		View view = binding.getRoot();
-		setContentView(view);
+		mokiaShell = BuildConfig.FULL_EMULATOR && sp.getBoolean(PREF_MOKIA_SHELL, true);
+		if (mokiaShell) {
+			// The game is shown in the LCD of the Mokia handheld, its keypad replaces the virtual keyboard
+			setContentView(MokiaGameShell.wrap(this, view, this::onMokiaKey));
+		} else {
+			setContentView(view);
+		}
 		setSupportActionBar(binding.toolbar);
 
-		actionBarEnabled = sp.getBoolean(PREF_TOOLBAR, false);
+		actionBarEnabled = !mokiaShell && sp.getBoolean(PREF_TOOLBAR, false);
 		statusBarEnabled = sp.getBoolean(PREF_STATUSBAR, false);
 		cutoutsEnabled = sp.getBoolean(PREF_ADD_CUTOUT_AREA, false) &&
 				Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
@@ -191,6 +199,9 @@ public class MicroActivity extends AppCompatActivity {
 			return;
 		}
 		microLoader.applyConfiguration();
+		if (mokiaShell) {
+			ContextHolder.setVk(null);
+		}
 		VirtualKeyboard vk = ContextHolder.getVk();
 		int orientation = microLoader.getOrientation();
 		if (vk != null) {
@@ -199,6 +210,9 @@ public class MicroActivity extends AppCompatActivity {
 			if (vk.isPhone()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
+		}
+		if (mokiaShell) {
+			orientation = ORIENTATION_PORTRAIT;
 		}
 		setOrientation(orientation);
 		pauseDisabled = microLoader.isPauseDisabled();
@@ -211,6 +225,53 @@ public class MicroActivity extends AppCompatActivity {
 			e.printStackTrace();
 			showErrorDialog(e.toString());
 		}
+	}
+
+	/** Key of the Mokia keypad: {@code keyCode} is one of the {@code Canvas.KEY_*} codes */
+	private void onMokiaKey(int keyCode, boolean pressed) {
+		if (binding == null) {
+			return;
+		}
+		if (keyCode == Canvas.KEY_END) {
+			// The red key opens the emulator menu (exit, screenshot, ...)
+			if (!pressed) {
+				openOptionsMenu();
+			}
+			return;
+		}
+		if (current instanceof Canvas) {
+			Canvas canvas = (Canvas) current;
+			if (pressed) {
+				canvas.postKeyPressed(keyCode);
+			} else {
+				canvas.postKeyReleased(keyCode);
+			}
+			return;
+		}
+		// Forms, lists and text boxes are Android views: navigate them with Android keys
+		int androidKey;
+		switch (keyCode) {
+			case Canvas.KEY_UP: androidKey = KeyEvent.KEYCODE_DPAD_UP; break;
+			case Canvas.KEY_DOWN: androidKey = KeyEvent.KEYCODE_DPAD_DOWN; break;
+			case Canvas.KEY_LEFT: androidKey = KeyEvent.KEYCODE_DPAD_LEFT; break;
+			case Canvas.KEY_RIGHT: androidKey = KeyEvent.KEYCODE_DPAD_RIGHT; break;
+			case Canvas.KEY_FIRE: androidKey = KeyEvent.KEYCODE_DPAD_CENTER; break;
+			case Canvas.KEY_STAR: androidKey = KeyEvent.KEYCODE_STAR; break;
+			case Canvas.KEY_POUND: androidKey = KeyEvent.KEYCODE_POUND; break;
+			case Canvas.KEY_SOFT_LEFT:
+				if (!pressed) {
+					openOptionsMenu();
+				}
+				return;
+			default:
+				if (keyCode < Canvas.KEY_NUM0 || keyCode > Canvas.KEY_NUM9) {
+					return;
+				}
+				androidKey = KeyEvent.KEYCODE_0 + (keyCode - Canvas.KEY_NUM0);
+				break;
+		}
+		int action = pressed ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP;
+		binding.displayableContainer.dispatchKeyEvent(new KeyEvent(action, androidKey));
 	}
 
 	public void lockNightMode() {
@@ -336,6 +397,10 @@ public class MicroActivity extends AppCompatActivity {
 				SystemBarStyle.dark(ContextCompat.getColor(this, R.color.primary)),
 				SystemBarStyle.dark(Color.BLACK)
 		);
+		if (mokiaShell) {
+			// The Mokia shell pads itself for the system bars
+			return;
+		}
 
 		ViewCompat.setOnApplyWindowInsetsListener(binding.midletFrame, (v, windowInsets) -> {
 			boolean canvas = current instanceof Canvas;
@@ -460,7 +525,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public void openOptionsMenu() {
-		if (!actionBarEnabled && current instanceof Canvas) {
+		if ((!actionBarEnabled || mokiaShell) && current instanceof Canvas) {
 			showSystemUI();
 		}
 		super.openOptionsMenu();
@@ -766,7 +831,7 @@ public class MicroActivity extends AppCompatActivity {
 			toolbarHeight = 0;
 			if (next instanceof Canvas) {
 				hideSystemUI();
-				if (!actionBarEnabled) {
+				if (!actionBarEnabled || mokiaShell) {
 					actionBar.hide();
 				} else {
 					final String title = next.getTitle();

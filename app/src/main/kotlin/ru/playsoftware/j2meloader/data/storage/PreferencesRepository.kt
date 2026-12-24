@@ -63,7 +63,8 @@ data class AppPreferences(
     val addCutoutArea: Boolean = false,
     val keyphoneMode: Boolean = true,
     val showToolbarInRunner: Boolean = true,
-    val screenshotShortcut: Boolean = true
+    val screenshotShortcut: Boolean = true,
+    val mokiaShellInGame: Boolean = true
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -85,6 +86,7 @@ class PreferencesRepository(private val context: Context) {
         val KEYPHONE = booleanPreferencesKey("pref_keyphone_switch")
         val SHOW_TOOLBAR = booleanPreferencesKey("pref_actionbar_switch")
         val SCREENSHOT_SHORTCUT = booleanPreferencesKey("pref_screenshot_switch")
+        val MOKIA_SHELL = booleanPreferencesKey("pref_mokia_shell")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.settingsDataStore.data.map { prefs ->
@@ -105,7 +107,8 @@ class PreferencesRepository(private val context: Context) {
             addCutoutArea = prefs[Keys.CUTOUT_AREA] ?: false,
             keyphoneMode = prefs[Keys.KEYPHONE] ?: true,
             showToolbarInRunner = prefs[Keys.SHOW_TOOLBAR] ?: true,
-            screenshotShortcut = prefs[Keys.SCREENSHOT_SHORTCUT] ?: true
+            screenshotShortcut = prefs[Keys.SCREENSHOT_SHORTCUT] ?: true,
+            mokiaShellInGame = prefs[Keys.MOKIA_SHELL] ?: true
         )
     }
 
@@ -151,6 +154,7 @@ class PreferencesRepository(private val context: Context) {
                 "show_toolbar" -> prefs[Keys.SHOW_TOOLBAR] = value
                 "screenshot" -> prefs[Keys.SCREENSHOT_SHORTCUT] = value
                 "black_bg" -> prefs[Keys.BLACK_BG] = value
+                "mokia_shell" -> prefs[Keys.MOKIA_SHELL] = value
             }
         }
     }
