@@ -1,6 +1,7 @@
 package ru.playsoftware.j2meloader
 
 import android.content.Context
+import android.os.Build
 import androidx.preference.PreferenceManager
 import ru.playsoftware.j2meloader.data.db.AppDatabase
 import ru.playsoftware.j2meloader.data.storage.BackupManager
@@ -8,7 +9,6 @@ import ru.playsoftware.j2meloader.data.storage.EmulatorStorage
 import ru.playsoftware.j2meloader.data.storage.JarInstaller
 import ru.playsoftware.j2meloader.data.storage.PreferencesRepository
 import ru.playsoftware.j2meloader.util.Constants
-import ru.playsoftware.j2meloader.util.FileUtils
 
 /**
  * Application of the Mokia UI on top of the J2ME core: [EmulatorApplication] provides
@@ -31,7 +31,10 @@ class J2meLoaderApp : EmulatorApplication() {
         // Must run before the core reads its work dir: on legacy storage (Android 10 and older)
         // default to the app-specific external dir, which needs no storage permission.
         val sp = PreferenceManager.getDefaultSharedPreferences(this)
-        if (FileUtils.isExternalStorageLegacy() && sp.getString(Constants.PREF_EMULATOR_DIR, null) == null) {
+        // Environment.isExternalStorageLegacy() needs the attached application and throws here,
+        // so decide by API level: legacy storage only exists up to Android 10.
+        val legacyStorage = Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
+        if (legacyStorage && sp.getString(Constants.PREF_EMULATOR_DIR, null) == null) {
             val dir = getExternalFilesDir(null) ?: filesDir
             sp.edit().putString(Constants.PREF_EMULATOR_DIR, dir.path).commit()
         }
